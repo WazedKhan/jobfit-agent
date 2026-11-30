@@ -31,6 +31,7 @@ Anything that doesn't move one of these forward goes in the parking lot, not int
 8. **Always fetch the latest docs before using a library.** Before writing or suggesting code that uses a library (google-genai, Pydantic, pytest, Langfuse, httpx, FastAPI, ...), look up its current official docs for the installed version (`uv.lock`). Don't rely on remembered APIs.
 9. **Run `git diff` before every commit command.** Before giving me `git add` / `git commit`, run `git status` and `git diff` (and `git diff --staged`) on the real repo. Both of us write code, so changes I made can be outside Claude's sight. Only list files whose changes belong in that commit, and say if anything else is changed (test edits, debug code, files that must not be in git).
 10. Follow `CLAUDE.md`: one step at a time, explain the concept first, I write the agent logic, no em dashes.
+11. **Simple code over clever code.** Write the plainest code that works. If a plain `for` loop and a one-line comprehension give the same result in about the same time, use the `for` loop. No hard-to-read "fancy" code; use something more complex only when there is no simpler option, and say why.
 
 ## Critical path to the video
 
@@ -50,7 +51,7 @@ Spec M1 to M7 is the reference. I follow this ladder, which builds the same thin
 
 ## Now
 
-**Step 3: scoring. Current sub-step: the prompt loader (`prompt_loader.py`).** The score prompt has two placeholders (`{profile}`, `{requirements}`), so `str.replace` per key was not safe any more.
+**Step 3: scoring. Current sub-step: the prompt loader (`utils/prompts.py`).** The score prompt has two placeholders (`{profile}`, `{requirements}`), so `str.replace` per key was not safe any more.
 
 Where it stands:
 
@@ -75,12 +76,12 @@ Flat files for now (not yet the `jobfit/` package layout from the spec):
 | `llm.py` | `generate_json(prompt, schema)`: tries `MODELS` in order (3.6-flash, 3.5-flash, 3.5-flash-lite). SDK retries off, 30 s timeout per call. Falls back on 5xx, 429 and `httpx2.TransportError`. Raises on other 4xx (my bugs). Returns response, model used, attempts. Raises `AllModelsFailed`. |
 | `main.py` | Reads `job.txt`, loads `prompts/extract_v2.md` (`PROMPT_VERSION`, filled with its own `str.replace`, not `load_prompt` yet), calls `generate_json`, saves the run (with `prompt_version`) to `runs/` before validating, validates with Pydantic, prints the JSON. Uses relative paths, not `paths.py`. |
 | `paths.py` | `BASE_DIR` (repo root from `__file__`), `PROMPTS_DIR`, `RUNS_DIR`, `JOB_FILE`. Works from any working directory. |
-| `prompt_loader.py` | `load_prompt(name, **values)`: reads `PROMPTS_DIR/{name}.md`, raises `ValueError` if a `{placeholder}` has no value, fills all placeholders in one `re.sub` pass with a `fill` callback (values are never re-scanned). |
+| `utils/prompts.py` | `load_prompt(name, **values)`: reads `PROMPTS_DIR/{name}.md`, raises `ValueError` if a `{placeholder}` has no value, fills all placeholders in one `re.sub` pass with a `fill` callback (values are never re-scanned). |
 | `prompts/extract_v2.md` | Current extraction prompt: field rules for work_mode, open_to_bd, visa_support, relocation_support (v1 kept, had country). |
 | `prompts/score_v1.md` | First score prompt draft: met / partial / missing per requirement with evidence, placeholders `{profile}` and `{requirements}`. Not called by any code yet. |
 | `rules.py` | `check_deal_breakers(job) -> list[str]`: remote needs `open_to_bd is True`; onsite, hybrid or null mode needs visa or relocation support. Not called from `main.py` yet. |
 | `tests/test_rules.py` | `make_job(**overrides)` helper + 11 parametrized deal-breaker cases, all green. |
-| `tests/test_prompts.py` | 6 active tests for `load_prompt` (single key, several keys, repeated placeholder, missing template, unfilled placeholder, value containing a placeholder) + 2 commented out (braces in a value, does not read `job.txt`). Patches `prompt_loader.PROMPTS_DIR` to `tmp_path`. |
+| `tests/test_prompts.py` | 6 active tests for `load_prompt` (single key, several keys, repeated placeholder, missing template, unfilled placeholder, value containing a placeholder) + 2 commented out (braces in a value, does not read `job.txt`). Patches `prompts.PROMPTS_DIR` to `tmp_path`. |
 | `profile.yaml`, `profile.example.yaml` | Exist in the repo; shape not reviewed or decided yet (step 3 open question). |
 | `try_models.py` | Lists the models my key can see and sends a tiny prompt to each. |
 | `LEARNING.md` | Motto + 5 big lessons at the top, 16 failure entries. |
@@ -153,5 +154,5 @@ Each item says when it comes back.
 - 2026-11-23 (session 3): reran the same-job test on one model (#16: consistent is not correct). Rewrote this file to stop drift; added rules 6 to 8 (check code first, decisions are mine, latest library docs) here and in `CLAUDE.md`. Added "My motto" with dated evidence to the top of `LEARNING.md`. Step 2 not started. Next chat: start at the "Now" section, beginning with the `open_to_bd = null` decision.
 - 2026-11-24 (session 4): settled the deal-breaker rules (null handling, relocation, remote eligibility). Added `relocation_support`, nullable `work_mode`, `country`. Moved the prompt to `prompts/extract_v1.md` with version in run logs. Wolt run: `work_mode` now null instead of a guess (one run, not proof). Wrote 13 rule tests. Next chat: decide A/B/C for the BD location field, then I write `rules.py`.
 - 2026-11-27 (session 5): installed uv. Settled scope (jobs outside BD only), dropped `country` (prompt `extract_v2`), no `based_in_bd`. Wrote `rules.py`; 11 tests green. Committed and pushed.
-- 2026-11-28 (session 6): Claude reviewed `rules.py` (no changes needed) and re-ran the tests (11 passed). Started step 3 Learn phase. Added `paths.py`, `prompt_loader.py` (`load_prompt`), `tests/test_prompts.py`, `prompts/score_v1.md`.
+- 2026-11-28 (session 6): Claude reviewed `rules.py` (no changes needed) and re-ran the tests (11 passed). Started step 3 Learn phase. Added `paths.py`, `utils/prompts.py` (`load_prompt`), `tests/test_prompts.py`, `prompts/score_v1.md`.
 - 2026-11-30 (session 7): `test_value_containing_placeholder_is_not_substituted_again` exposed the chained `str.replace` bug. Learned how `re.sub` with a callback works (one pass over the template, inserted values never re-scanned; `fill` is a closure over `values`). Rewrote `load_prompt` with `re.sub`, removed the debug `print`. Test run with the new version not confirmed yet. Next chat: run the prompt tests, try `string.Template`, decide which loader stays.
