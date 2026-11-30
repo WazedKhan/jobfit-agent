@@ -62,10 +62,9 @@ Where it stands:
 
 Next:
 
-1. Confirm `job.clean.txt` status: was it removed from history by the filter-branch? It is still not in `.gitignore`.
-2. Decide what "production" means for this project (see Open questions).
-3. Write `LEARNING.md` #17 for the chained-replace bug.
-4. Back to the step 3 Learn phase and open questions (profile shape, soft skills, score output pointing back to requirements, bad quote or missing match).
+1. Decide what "production" means for this project (see Open questions).
+2. Write `LEARNING.md` #17 for the chained-replace bug.
+3. Back to the step 3 Learn phase and open questions (profile shape, soft skills, score output pointing back to requirements, bad quote or missing match).
 
 ## What's built
 
@@ -92,7 +91,7 @@ Flat files for now (not yet the `jobfit/` package layout from the spec):
 
 pytest 9.2 is a dev dependency; `pythonpath = ["."]` in `pyproject.toml` so tests can import the flat modules.
 
-Not in git: `.env`, `job.txt`, `runs/`, `profile.yaml`. `job.clean.txt` was tracked and pushed and is still not in `.gitignore`; whether the filter-branch removed it from history is unconfirmed.
+Not in git: `.env`, `job.txt`, `runs/`, `profile.yaml`. `job.clean.txt` is tracked; left as is (closed 2026-11-30).
 
 ## Decisions (with date)
 
@@ -117,12 +116,12 @@ Not in git: `.env`, `job.txt`, `runs/`, `profile.yaml`. `job.clean.txt` was trac
 - 2026-11-30: prompt loader uses `string.Template` (`$name` placeholders), not `re.sub` with `{name}`. Reason: simpler code, no regex or callback. Cost: a literal `$` in a prompt file must be written `$$`. Loader lives in `prompt_loader.py` at the repo root.
 - 2026-11-30: Evaboot deadline passed. The video is no longer the goal. Treat JobFit as a production app; it is a portfolio project but mainly a learning project for LLM integration. MLOps later, not now.
 - 2026-11-30: keep a `READING.md` of standard articles and check it before solving a known LLM-app problem (rule 12). JobFit is a workflow (prompt chaining), not an agent, in Anthropic's terms.
+- 2026-11-30: `job.clean.txt` stays as is. It's a public job ad, nothing sensitive; not worth more time. Closed, don't reopen.
 - 2026-11-30: who writes what. I type the agent logic myself (Claude can give it line by line, each with why) so it goes into muscle memory. Claude can write non-core code directly: utils, organizing, cleanup, tests. Claude can plant bugs for me to fix (I may Google and ask for help). Drills on `drill/NN-name` branches, never on `main`: Claude's suggestion, not confirmed.
 
 ## Open questions
 
 - **What "production" means here (new, session 8).** Which of these are in: an API (FastAPI), storage of results (SQLite/Postgres), Docker, CI running tests, config and secrets handling, error handling and retries, cost/latency budget, tracing and evals. And what counts as "done" (or a v1 release) now that the video is gone.
-- `job.clean.txt`: confirm the filter-branch removed it from history, then add it to `.gitignore`.
 - Skip reason wording: an onsite Dhaka job would get "Role outside Bangladesh without visa or relocation support" (correct skip, wrong text). Reword to e.g. "Onsite role without visa or relocation support", or keep. Not urgent.
 - Time budget: per model vs total per run. Data: normal calls take 18 to 27 s against a 30 s limit (#16); worst run took 63 s (#15).
 - Soft skills as must-haves ("Empathy", "Curious mindset"): decide in step 3.
