@@ -6,13 +6,14 @@ Context files in this repo:
 
 - `docs/spec.md`: full spec (requirements, user journey, architecture, data model, eval plan, build plan)
 - `LEARNING.md`: my failure log and lesson notes, one entry per thing that broke
+- `READING.md`: articles I follow for common LLM-app problems, tagged by step. Check it before solving a known problem.
 - `PROGRESS.md`: where the project stands, open questions and what to do next. Read this first in a new chat.
 - Online spec: https://claude.ai/artifact/XKkbC7e1xAgcBjmffd6Dbz
 
 ## Why this project exists
 
-- Portfolio project to get hands-on experience building, observing and evaluating an agentic system in Python.
-- Built for a 5-minute video for Evaboot (an agentic-workflows engineer role). The video must cover: architecture and why, how I observe the agent and judge quality, problems faced, what I learned and what I'm still figuring out.
+- Learning project first, portfolio second: hands-on experience building, observing and evaluating an LLM app in Python, treated as a production app. More companies are putting LLMs into their apps and want developers who can handle that.
+- The Evaboot video deadline has passed (2026-11-30). There is no video requirement now; how I show the work (README, write-up, demo) is open. MLOps comes later, not now.
 - Budget is $0: Gemini API free tier, Langfuse free plan, SQLite, run locally.
 
 ## How to work with me (instructions for Claude)
@@ -37,10 +38,28 @@ Context files in this repo:
 The goal is that I learn this well enough to do it professionally, not just to have working code. Every milestone follows this loop:
 
 1. **Learn**: explain the one or two LLM, tracing or eval concepts the milestone needs, then ask me 2 or 3 check questions. I answer before I write code.
-2. **Build**: give me a small spec (files, function signatures, tests that must pass). I write the agent logic myself. Claude may scaffold boring setup files (pyproject, ruff config, .gitignore). Review my diff like a senior reviewer; do not rewrite it for me.
+2. **Build**: give me a small spec (files, function signatures, tests that must pass). Then follow "Who writes what" below. Review my diff like a senior reviewer; do not rewrite it for me.
 3. **Break**: once it works, give me specific failures to trigger on purpose (bad JSON, rate limits, prompt injection, rounding edges, missing spans, blocked fetches, and so on).
 4. **Fix**: I diagnose from the error, trace or test. If I ask for help, give hints in levels: nudge, then where to look, then the answer.
 5. **Log**: I add an entry to `LEARNING.md` (what broke, how I found it, fix, regression test, interview line).
+
+### Who writes what (set 2026-11-30)
+
+**I type it myself (muscle memory):** the agent logic. Prompts, LLM calls (`llm.py`, extract, score), deal-breaker rules, scoring and verdict math, eval logic, tracing wiring.
+
+- Claude may give me the code line by line, but every line comes with **why it is written that way** (what it does, why this and not the obvious alternative).
+- Claude never writes these files for me, even if I'm stuck. I type each line.
+
+**Claude may write directly:** code that is not the agent logic. Small util functions, moving and organizing files, cleanup with no behavior change, test scaffolding and boring test code, config files (pyproject, ruff, .gitignore, CI). Claude says what it wrote and why in a few lines so I can still explain it in an interview. For tests that define how the agent should behave, I review the list of cases before they are final.
+
+### Bug drills
+
+Claude can plant a bug for me to find and fix.
+
+- Claude describes the symptom only (what I see when I run it), not the cause.
+- I may Google and ask Claude for help. Help comes in levels: nudge, then where to look, then the answer.
+- After the fix: a regression test and a `LEARNING.md` entry, same as a real bug.
+- Planted bugs never reach `main`: each drill lives on its own branch (`drill/NN-name`) and the branch is deleted after. (Claude's suggestion, not confirmed.)
 
 Rules for every fix:
 
@@ -150,7 +169,7 @@ jobfit-agent/
 - [ ] M4 Eval set: label 15 job posts in `evals/jobs.jsonl`; `python -m jobfit.eval`; record the first numbers
 - [ ] M5 Improve: fix the top failure, bump prompt version, rerun eval, compare
 - [ ] M6 Inputs and storage: URL fetch, SQLite history, FastAPI endpoint, agree/disagree feedback
-- [ ] M7 Video prep: README with diagram; rehearse the 5-minute walkthrough
+- [ ] M7 Show it: README with diagram, write-up of failures and numbers (format open; the video is no longer required)
 
 ## My profile (source for profile.yaml)
 
