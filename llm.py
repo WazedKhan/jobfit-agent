@@ -11,7 +11,7 @@ MODELS = ["gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite"]
 client = genai.Client(
     http_options=types.HttpOptions(
         timeout=30_000,  # 30_000 == 30s, gives up on the call after 30s
-        retry_options=types.HttpRetryOptions(
+        retry_options=types.HttpRetryOptions(  # type: ignore
             attempts=1
         ),  # this will make sure google client doesn't attempt more then 1
     )

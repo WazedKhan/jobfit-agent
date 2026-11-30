@@ -2,7 +2,7 @@
 
 The single source of truth for where JobFit Agent stands. A new chat reads this first, before suggesting anything.
 
-Last updated: 2026-11-27 (session 5)
+Last updated: 2026-11-30 (session 7)
 
 ## The goal (does not change)
 
@@ -38,8 +38,8 @@ Anything that doesn't move one of these forward goes in the parking lot, not int
 | --- | --- | --- | --- |
 | 0 | v0: job text to Gemini, free-text apply/skip | | done |
 | 1 | Structured output: `JobPost` + Pydantic, fallback, run log | M1 | done (break tests #13 to #16) |
-| 2 | Deal-breaker rules in Python (`rules.py`) + first pytest tests | M2 | **now** |
-| 3 | Scoring (LLM) + match % and verdict in Python, `profile.yaml` | M2 | next |
+| 2 | Deal-breaker rules in Python (`rules.py`) + first pytest tests | M2 | done (11 tests green) |
+| 3 | Scoring (LLM) + match % and verdict in Python, `profile.yaml` | M2 | **now** (prompt loader sub-step) |
 | 4 | Eval set: 15 labeled jobs, `eval` command, first real numbers | M4 | |
 | 5 | Langfuse tracing (replaces the hand-made run log) | M3 | |
 | 6 | Improve: fix the top eval failure, bump prompt version, rerun | M5 | |
@@ -50,11 +50,20 @@ Spec M1 to M7 is the reference. I follow this ladder, which builds the same thin
 
 ## Now
 
-**Step 2: `rules.py`.** Tests are written (`tests/test_rules.py`, 13 rows, currently red). Next:
+**Step 3: scoring. Current sub-step: the prompt loader (`prompt_loader.py`).** The score prompt has two placeholders (`{profile}`, `{requirements}`), so `str.replace` per key was not safe any more.
 
-1. Remove `country` (model, prompt as `extract_v2.md` + `PROMPT_VERSION` bump, tests: `make_job` default, the two `*-in-bd` rows, the `country="Germany"` overrides). Pydantic ignores unknown fields by default, so leftover overrides fail silently.
-2. I write `check_deal_breakers(job: JobPost) -> list[str]` in `rules.py` and make `uv run pytest` green (11 rows after the `*-in-bd` rows are removed).
-3. Claude reviews my diff.
+Where it stands:
+
+- Found the bug through `test_value_containing_placeholder_is_not_substituted_again`: chained `.replace` re-scans text it already inserted, so a job post containing `{profile}` pulled the profile into the job section (and reordering the passes only moves the problem).
+- Rewrote `load_prompt` to one `re.sub` pass over the template with a `fill` callback. The debug `print` of the full prompt is gone.
+- Not confirmed yet: that `uv run pytest tests/test_prompts.py` is green with the `re.sub` version.
+
+Next:
+
+1. Run `uv run pytest tests/test_prompts.py` and confirm the 6 active tests pass.
+2. Try `string.Template` (`$name` placeholders, `substitute` / `safe_substitute`) as a comparison. Fetch the docs for my Python version first. Then decide which one stays (my decision, see Open questions).
+3. Uncomment `test_value_with_braces_does_not_trigger_unfilled_check` and predict the result before running it. Then `test_does_not_read_job_txt`.
+4. Back to the step 3 Learn phase and open questions (profile shape, soft skills, score output pointing back to requirements, bad quote or missing match).
 
 ## What's built
 
@@ -62,18 +71,24 @@ Flat files for now (not yet the `jobfit/` package layout from the spec):
 
 | File | What it does |
 | --- | --- |
-| `models.py` | `Requirement` (text + options) and `JobPost` (title, company, location, country, work_mode (nullable), open_to_bd, visa_support, relocation_support, years_required, must_haves, nice_to_haves, salary). Title and company must be non-empty. |
+| `models.py` | `Requirement` (text + options) and `JobPost` (title, company, location, work_mode (nullable), open_to_bd, visa_support, relocation_support, years_required, must_haves, nice_to_haves, salary). Title and company must be non-empty. |
 | `llm.py` | `generate_json(prompt, schema)`: tries `MODELS` in order (3.6-flash, 3.5-flash, 3.5-flash-lite). SDK retries off, 30 s timeout per call. Falls back on 5xx, 429 and `httpx2.TransportError`. Raises on other 4xx (my bugs). Returns response, model used, attempts. Raises `AllModelsFailed`. |
-| `main.py` | Reads `job.txt`, loads `prompts/extract_v1.md` (`PROMPT_VERSION`, filled with `str.replace`, not `.format`), calls `generate_json`, saves the run (with `prompt_version`) to `runs/` before validating, validates with Pydantic, prints the JSON. |
-| `prompts/extract_v1.md` | Extraction prompt with field rules for country, work_mode, open_to_bd, visa_support, relocation_support. |
-| `tests/test_rules.py` | `make_job(**overrides)` helper + 13 parametrized deal-breaker cases. |
+| `main.py` | Reads `job.txt`, loads `prompts/extract_v2.md` (`PROMPT_VERSION`, filled with its own `str.replace`, not `load_prompt` yet), calls `generate_json`, saves the run (with `prompt_version`) to `runs/` before validating, validates with Pydantic, prints the JSON. Uses relative paths, not `paths.py`. |
+| `paths.py` | `BASE_DIR` (repo root from `__file__`), `PROMPTS_DIR`, `RUNS_DIR`, `JOB_FILE`. Works from any working directory. |
+| `prompt_loader.py` | `load_prompt(name, **values)`: reads `PROMPTS_DIR/{name}.md`, raises `ValueError` if a `{placeholder}` has no value, fills all placeholders in one `re.sub` pass with a `fill` callback (values are never re-scanned). |
+| `prompts/extract_v2.md` | Current extraction prompt: field rules for work_mode, open_to_bd, visa_support, relocation_support (v1 kept, had country). |
+| `prompts/score_v1.md` | First score prompt draft: met / partial / missing per requirement with evidence, placeholders `{profile}` and `{requirements}`. Not called by any code yet. |
+| `rules.py` | `check_deal_breakers(job) -> list[str]`: remote needs `open_to_bd is True`; onsite, hybrid or null mode needs visa or relocation support. Not called from `main.py` yet. |
+| `tests/test_rules.py` | `make_job(**overrides)` helper + 11 parametrized deal-breaker cases, all green. |
+| `tests/test_prompts.py` | 6 active tests for `load_prompt` (single key, several keys, repeated placeholder, missing template, unfilled placeholder, value containing a placeholder) + 2 commented out (braces in a value, does not read `job.txt`). Patches `prompt_loader.PROMPTS_DIR` to `tmp_path`. |
+| `profile.yaml`, `profile.example.yaml` | Exist in the repo; shape not reviewed or decided yet (step 3 open question). |
 | `try_models.py` | Lists the models my key can see and sends a tiny prompt to each. |
 | `LEARNING.md` | Motto + 5 big lessons at the top, 16 failure entries. |
 | `docs/spec.md`, `CLAUDE.md`, `README.md` | Spec, working rules, public README. |
 
-Not built yet from spec M1: `profile.yaml` (step 3). pytest 9.2 is a dev dependency; `pythonpath = ["."]` in `pyproject.toml` so tests can import the flat modules.
+pytest 9.2 is a dev dependency; `pythonpath = ["."]` in `pyproject.toml` so tests can import the flat modules.
 
-Not in git: `.env`, `job.txt`, `job.clean.txt`, `runs/`.
+Not in git: `.env`, `job.txt`, `job.clean.txt`, `runs/`. Check `profile.yaml` is ignored before any `git add .` (repo is public).
 
 ## Decisions (with date)
 
@@ -94,17 +109,24 @@ Not in git: `.env`, `job.txt`, `job.clean.txt`, `runs/`.
 - 2026-11-27: scope is jobs outside Bangladesh only. No local-BD pass rule, no `based_in_bd` field. Closes the A/B/C open question.
 - 2026-11-27: remove `country`. It duplicated `location` and no rule needs it. `location` stays as plain data (shown in output), never used in a rule.
 - 2026-11-23: break tests stop at step 1. Validation-failure test moved to the parking lot so step 2 can start. (Claude's suggestion, not confirmed.)
+- 2026-11-30: prompt values are data and must never be treated as template. Placeholders are filled in a single pass over the template (`load_prompt`), not with chained `str.replace`.
 
 ## Open questions
 
+- Prompt loader: keep `re.sub` with `{name}` (current, prompt files unchanged) or switch to `string.Template` with `$name` (stdlib, but every prompt file changes and needs a version bump). Decide after trying `string.Template`.
 - Skip reason wording: an onsite Dhaka job would get "Role outside Bangladesh without visa or relocation support" (correct skip, wrong text). Reword to e.g. "Onsite role without visa or relocation support", or keep. Not urgent.
 - Time budget: per model vs total per run. Data: normal calls take 18 to 27 s against a 30 s limit (#16); worst run took 63 s (#15).
 - Soft skills as must-haves ("Empathy", "Curious mindset"): decide in step 3.
+- Step 3: shape of `profile.yaml` (skill list, free-text facts, or both). Evidence quotes need something quotable.
+- Step 3: how a score result points back to its requirement (echo the text, or an index). Wording drifts between runs (#13, #16).
+- Step 3: what code does when an evidence quote is not found in the profile, or the score call returns fewer matches than requirements.
 
 ## Parking lot (noticed, not now)
 
 Each item says when it comes back.
 
+- Switch `main.py` to `load_prompt` and `paths.py` (it still uses its own `str.replace` and relative paths): when the score call is wired into `main.py` in step 3.
+- `LEARNING.md` entry #17 for the chained-replace bug (what broke, how found, fix, regression test, interview line): before the step 3 commit.
 - Validation-failure break test: when the spec's "retry once on validation failure" is added.
 - `work_mode` guessing ("onsite" for Wolt, #16): `work_mode` is now nullable and v1 says "do not guess"; Wolt came back null once. Measure in step 4 eval.
 - Requirement wording and `options` drift between runs (#13, #16): eval matching must not use exact strings (step 4).
@@ -122,6 +144,7 @@ Each item says when it comes back.
 - A listed model may still 404 (2.5-flash).
 - The same 30 s timeout can come back as a 504 from Google or a `ReadTimeout` on my side.
 - Copying a job page can pick up browser extension text (Simplify). Check `job.txt`.
+- Chained `str.replace` for several placeholders re-scans inserted values: a `{profile}` inside the job text gets replaced too. Fill templates in one pass.
 
 ## Session log
 
@@ -129,4 +152,6 @@ Each item says when it comes back.
 - 2026-11-22 (session 2): break tests: same job 3 runs (#13), prompt injection (#14), timeout changes output shape (#15). This file wasn't updated, which caused session 3 to repeat a test.
 - 2026-11-23 (session 3): reran the same-job test on one model (#16: consistent is not correct). Rewrote this file to stop drift; added rules 6 to 8 (check code first, decisions are mine, latest library docs) here and in `CLAUDE.md`. Added "My motto" with dated evidence to the top of `LEARNING.md`. Step 2 not started. Next chat: start at the "Now" section, beginning with the `open_to_bd = null` decision.
 - 2026-11-24 (session 4): settled the deal-breaker rules (null handling, relocation, remote eligibility). Added `relocation_support`, nullable `work_mode`, `country`. Moved the prompt to `prompts/extract_v1.md` with version in run logs. Wolt run: `work_mode` now null instead of a guess (one run, not proof). Wrote 13 rule tests. Next chat: decide A/B/C for the BD location field, then I write `rules.py`.
-- 2026-11-27 (session 5, in progress): installed uv. Settled scope (jobs outside BD only), dropped `country`, no `based_in_bd`. Next: remove `country`, write `rules.py`.
+- 2026-11-27 (session 5): installed uv. Settled scope (jobs outside BD only), dropped `country` (prompt `extract_v2`), no `based_in_bd`. Wrote `rules.py`; 11 tests green. Committed and pushed.
+- 2026-11-28 (session 6): Claude reviewed `rules.py` (no changes needed) and re-ran the tests (11 passed). Started step 3 Learn phase. Added `paths.py`, `prompt_loader.py` (`load_prompt`), `tests/test_prompts.py`, `prompts/score_v1.md`.
+- 2026-11-30 (session 7): `test_value_containing_placeholder_is_not_substituted_again` exposed the chained `str.replace` bug. Learned how `re.sub` with a callback works (one pass over the template, inserted values never re-scanned; `fill` is a closure over `values`). Rewrote `load_prompt` with `re.sub`, removed the debug `print`. Test run with the new version not confirmed yet. Next chat: run the prompt tests, try `string.Template`, decide which loader stays.

@@ -9,12 +9,13 @@ dependencies = [
     "httpx>=0.28.1",
     "httpx2>=2.16.2",
     "python-dotenv>=1.2.4",
-    "ruff>=0.17.6",
 ]
 
 [dependency-groups]
 dev = [
+    "pre-commit>=4.7.0",
     "pytest>=9.2.0",
+    "ruff>=0.17.6",
 ]
 
 [tool.pytest.ini_options]

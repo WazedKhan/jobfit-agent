@@ -20,3 +20,13 @@ class JobPost(BaseModel):
     must_haves: list[Requirement]
     nice_to_haves: list[Requirement]
     salary: str | None
+
+
+class RequirementMatch(BaseModel):
+    requirement: str
+    status: Literal["met", "partially", "missing"]
+    evidence: str | None
+
+
+class ScoreResult(BaseModel):
+    matches: list[RequirementMatch]

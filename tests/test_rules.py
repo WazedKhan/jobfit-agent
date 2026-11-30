@@ -32,11 +32,25 @@ NO_SUPPORT = "Role outside Bangladesh without visa or relocation support"
     [
         # Remote: passes only if open_to_bd is True
         pytest.param({"work_mode": "remote", "open_to_bd": True}, [], id="remote-open"),
-        pytest.param({"work_mode": "remote", "open_to_bd": False}, [REMOTE_CLOSED], id="remote-closed"),
-        pytest.param({"work_mode": "remote", "open_to_bd": None}, [REMOTE_CLOSED], id="remote-null"),
+        pytest.param(
+            {"work_mode": "remote", "open_to_bd": False},
+            [REMOTE_CLOSED],
+            id="remote-closed",
+        ),
+        pytest.param(
+            {"work_mode": "remote", "open_to_bd": None},
+            [REMOTE_CLOSED],
+            id="remote-null",
+        ),
         # Onsite abroad: passes if visa_support or relocation_support is True
-        pytest.param({"work_mode": "onsite", "visa_support": True}, [], id="onsite-visa"),
-        pytest.param({"work_mode": "onsite", "relocation_support": True}, [], id="onsite-reloc-only"),
+        pytest.param(
+            {"work_mode": "onsite", "visa_support": True}, [], id="onsite-visa"
+        ),
+        pytest.param(
+            {"work_mode": "onsite", "relocation_support": True},
+            [],
+            id="onsite-reloc-only",
+        ),
         pytest.param(
             {"work_mode": "onsite", "visa_support": False, "relocation_support": True},
             [],
@@ -51,7 +65,9 @@ NO_SUPPORT = "Role outside Bangladesh without visa or relocation support"
         # Hybrid is treated like onsite
         pytest.param({"work_mode": "hybrid"}, [NO_SUPPORT], id="hybrid-nothing"),
         # work_mode not stated (None) is treated like onsite
-        pytest.param({"work_mode": None, "visa_support": True}, [], id="mode-null-visa"),
+        pytest.param(
+            {"work_mode": None, "visa_support": True}, [], id="mode-null-visa"
+        ),
         pytest.param({"work_mode": None}, [NO_SUPPORT], id="mode-null-nothing"),
     ],
 )
